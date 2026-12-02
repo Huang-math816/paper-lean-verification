@@ -12,6 +12,7 @@
 Paper.lean            论文初等引理的 Lean 4 形式化（核心库，无 mathlib）
 build.log             lean Paper.lean 的完整输出（含 #print axioms）
 paper/main.tex        论文 LaTeX 源文件（单文件，可直接 xelatex 编译，需 ctex）
+paper/paper.pdf       上述源文件编译出的成稿（11 页）
 search/JonesSearch.cs §3.2 数值验证程序（C#，System.UInt128）
 search/results.txt    上述程序的输出：s = 1..29 的残基与交叉验证记录
 ```
