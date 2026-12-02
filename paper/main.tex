@@ -1,0 +1,567 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper]{ctexart}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\geometry{margin=2.6cm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+
+% ---------- 定理环境 ----------
+\newtheorem{theorem}{定理}
+\newtheorem{lemma}{引理}
+\newtheorem{definition}{定义}
+\theoremstyle{remark}
+\newtheorem{remark}{注}
+
+% ---------- 记号 ----------
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\PP}{\mathbb{P}}
+\DeclareMathOperator{\ord}{ord}
+\DeclareMathOperator{\lcm}{lcm}
+
+\title{ 若干小众数论猜想的条件性整理与错误修正}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+本文对五个数论猜想的相关论证进行条件性整理与错误修正，包括 Jones 猜想、Lander--Parkin--Selfridge 等幂和猜想、Erd\H{o}s--Moser 方程、最大素因子模 $4$ 偏差猜想以及 Agoh--Giuga 素性判据猜想。本文不声称证明其中任何一个猜想，但包含若干严格成立的条件性定理：定理~\ref{thm:jones-even} 用 Kummer 定理排除“偶数且非 $2$ 的幂”的合数；定理~\ref{thm:jones-pow2} 用模 $8$ 论证排除 $n=2^s$ 的整族情形，并附 $s\le29$ 的计算核验；定理~\ref{thm:agoh-giuga} 厘清 Agoh--Giuga 反例素因子约束的两步推导。其余内容为计算验证范围报告、经典必要条件的文献整理、搜索启发与结构性解释。第~\ref{sec:lean} 节另给出初等层推理的 Lean~4 机器检查结果，并逐条列出未形式化的部分。
+
+对 Jones 猜想，$n=2^s$ 情形由定理~\ref{thm:jones-pow2} 整族排除（$B_s\equiv3\pmod 8$），并附 $s\le29$ 的计算核验；奇半素情形保留一个 $q$ 进赋值恒等式，并明确说明它不能推出 $q^3$ 整除条件。对 LPS 猜想，严格陈述原始猜想的标准版本，仅保留由 Fermat 大定理给出的经典排除，低项数分析标注为搜索启发。对 Erd\H{o}s--Moser 方程，纠正“$k$ 必为奇数”的方向性错误，逐条标注各经典必要条件的来源。对最大素因子模 $4$ 偏差和，完成量级分解，并明确指出该分解不构成 $S(x)<0$ 的证明。对 Agoh--Giuga 猜想，统一同余记号，区分 Giuga 同余与 Carmichael 条件的不同作用。本文定位为错误修正、条件性边界整理与文献事实澄清。
+\end{abstract}
+
+\textbf{关键词：}数论猜想；Wolstenholme 定理；等幂和；最大素因子；素性判据；Lean~4 形式化验证
+
+
+\section{引言}
+
+数论中存在大量表述简洁但证明困难的猜想。围绕这些猜想的部分结果，容易在“必要条件”与“充分条件”、“计算验证”与“一般性定理”、“启发式观察”与“严格证明”之间发生混淆。本文对五个猜想的若干已有论证进行梳理，重点不在于宣称新的突破，而在于指出常见推导中的不严谨之处，给出在现有知识下可以严格成立的条件性陈述，并纠正文献归属与符号使用中的偏差。
+
+第~\ref{sec:jones} 节处理 Jones 猜想。非 $2$ 的幂偶合数情形由 Kummer 定理严格排除；$2$ 的幂情形由定理~\ref{thm:jones-pow2} 的模 $8$ 论证整族排除，并以 $s\le29$ 的计算核验。奇半素情形保留一个 $q$ 进赋值恒等式，并明确说明它的局限性。
+
+第~\ref{sec:lps} 节按 Lander--Parkin--Selfridge 1967 年原始文献的标准版本陈述 LPS 猜想，仅保留经典严格排除，其余低项数分析标注为搜索启发。
+
+第~\ref{sec:em} 节纠正一个方向性错误：Erd\H{o}s--Moser 方程的非平凡解若存在，$k$ 必须为偶数。该结论属于 Moser 1953。本文逐条列出各经典必要条件的出处，并将初等模筛选标注为辅助观察。
+
+第~\ref{sec:dev} 节对
+\[
+S(x)=\sum_{n\le x}\chi_{-4}\!\left(P^+(n)\right)
+\]
+进行量级分解，说明大素因子部分为 $O\!\left(x e^{-c\sqrt{\log x}}\right)$，光滑部分的支撑规模为 $x$ 量级；但不声称光滑加权和具有负主项，也不声称证明 $S(x)<0$。
+
+第~\ref{sec:agoh} 节厘清 Agoh--Giuga 反例素因子约束的推导顺序：Giuga 同余给出 $p\mid n/p-1$，Carmichael 条件给出 $p-1\mid n/p-1$，二者缺一不可。
+
+\section{预备知识}
+\label{sec:prelim}
+
+本文使用如下标准记号：
+\begin{itemize}[label=--,leftmargin=1.6em]
+  \item $v_p(n)$：$n$ 中素因子 $p$ 的指数；
+  \item $s_q(N)$：整数 $N$ 在 $q$ 进制下各位数字之和；
+  \item $P^+(n)$：$n$ 的最大素因子，约定 $P^+(1)=1$；
+  \item $\chi_{-4}(n)$：模 $4$ 非主 Dirichlet 特征，即 $n$ 为偶数时取 $0$，$n\equiv1\pmod4$ 时取 $1$，$n\equiv3\pmod4$ 时取 $-1$；
+  \item $H_n=\sum_{k=1}^n 1/k$：第 $n$ 个调和数。
+\end{itemize}
+
+\begin{definition}[Kummer 定理]
+\label{def:kummer}
+对素数 $p$ 与整数 $0\le B\le A$，$v_p\binom{A}{B}$ 等于在 $p$ 进制下做减法 $A-B$ 时产生的借位数；等价地，等于从 $B$ 加到 $A-B$ 得到 $A$ 的过程中产生的进位数。
+\end{definition}
+
+\begin{definition}[Legendre 公式]
+\label{def:legendre}
+对素数 $q$ 与整数 $0\le M\le N$，
+\[
+v_q\binom{N}{M}
+=\frac{s_q(M)+s_q(N-M)-s_q(N)}{q-1}.
+\]
+\end{definition}
+
+\section{Jones 猜想：偶合数与奇半素的条件性结果}
+\label{sec:jones}
+
+\subsection{猜想陈述}
+\label{sec:jones-state}
+
+Jones 猜想\cite{jones1993,mcintosh1995}断言：若正整数 $n\ge2$ 满足
+\begin{equation}
+\binom{2n-1}{n-1}\equiv 1 \pmod{n^3},
+\label{eq:jones}
+\end{equation}
+则 $n$ 为素数。Wolstenholme 定理给出：对所有素数 $p\ge5$，
+\[
+\binom{2p-1}{p-1}\equiv 1\pmod{p^3};
+\]
+素数 $p=2,3$ 不满足该同余。已有计算验证在 $n\le10^9$ 范围内未发现合数解。
+
+偶数且非 $2$ 的幂的合数不满足同余条件。
+
+\begin{theorem}
+\label{thm:jones-even}
+若 $n$ 为偶数且 $n$ 不是 $2$ 的幂，则 $\binom{2n-1}{n-1}$ 为偶数，因此
+\[
+\binom{2n-1}{n-1}\not\equiv 1\pmod 2,
+\]
+从而不可能满足模 $n^3$ 余 $1$ 的同余条件~\eqref{eq:jones}。
+\end{theorem}
+
+\begin{proof}
+由 Kummer 定理（定义~\ref{def:kummer}），$v_2\binom{2n-1}{n-1}$ 等于在二进制下从
+\[
+(2n-1)-(n-1)=n
+\]
+减去 $n-1$ 时的借位数；等价地，是从 $n-1$ 加到 $n$ 时产生的进位数。若 $n$ 不是 $2$ 的幂，则 $n-1$ 的二进制表示中至少有一个 $1$ 位，从 $n-1$ 加到 $n$ 时至少产生一次进位，故
+\[
+v_2\binom{2n-1}{n-1}\ge1.
+\]
+于是二项式系数为偶数，模 $2$ 不余 $1$。
+\end{proof}
+
+\begin{remark}
+该论证仅排除“偶数且不是 $2$ 的幂”的合数；它不能排除 $n=2^s$ 的情形，后者在第~\ref{sec:jones-pow2} 节单独处理。
+\end{remark}
+
+\subsection{\texorpdfstring{$n=2^s$ 情形：一个初等排除与计算核验}{n 等于 2 的 s 次方情形：一个初等排除与计算核验}}
+\label{sec:jones-pow2}
+
+设 $n=2^s$，$s\ge1$。这一情形可以用一个初等的 $2$ 进论证整族排除，不必把结论停留在搜索边界上。
+
+\begin{theorem}
+\label{thm:jones-pow2}
+对每个 $s\ge1$，令
+\[
+B_s:=\binom{2^{s+1}-1}{2^{s}-1},
+\]
+则 $B_s\equiv 3\pmod 8$。从而 $v_2(B_s-1)=1$，故 $B_s\not\equiv1\pmod{2^{3s}}$，$n=2^s$ 不满足 Jones 同余~\eqref{eq:jones}。
+\end{theorem}
+
+\begin{proof}
+由 $\binom{2^{s+1}-1}{2^{s}-1}$ 的分子分母之差为 $2^s$，可写成连乘
+\[
+B_s=\prod_{i=1}^{2^{s}-1}\frac{2^{s}+i}{i}.
+\]
+对 $1\le i<2^{s}$ 写 $i=2^{t}u$，其中 $u$ 为奇数、$0\le t\le s-1$，则
+\[
+\frac{2^{s}+i}{i}=\frac{2^{s-t}+u}{u},
+\]
+分母 $u$ 为奇数，在模 $8$ 下可逆。按 $t$ 分类，各因子在模 $8$ 下的取值只有四种情形：
+\begin{itemize}[label=--,leftmargin=1.6em]
+  \item $t=s-1$：$i=2^{s-1}$，$u=1$，该因子为 $(2+1)/1\equiv3$；
+  \item $t=s-2$（$s\ge2$ 时出现）：$u=1,3$，两因子为 $(4+1)/1\equiv5$ 与 $(4+3)/3=7\cdot3^{-1}\equiv7\cdot3=21\equiv5$；
+  \item $t=s-3$（$s\ge3$ 时出现）：$2^{s-t}=8\equiv0\pmod 8$，该因子为 $u/u\equiv1$；
+  \item $t\le s-4$：同样 $2^{s-t}\equiv0\pmod 8$，该因子 $\equiv1$。
+\end{itemize}
+故 $s\ge2$ 时 $B_s\equiv 3\cdot5\cdot5=75\equiv3\pmod 8$；$s=1$ 时 $B_1=3$，亦为 $3$。于是 $B_s-1\equiv2\pmod 8$，即 $v_2(B_s-1)=1$。若 $B_s\equiv1\pmod{2^{3s}}$，则因 $3s\ge3$ 必有 $B_s\equiv1\pmod 8$，与 $B_s\equiv3\pmod 8$ 矛盾。
+\end{proof}
+
+\paragraph{计算核验。}
+记 $A_k=(2^{k}-1)!!=\prod_{u<2^{k},\ u\ \text{奇}}u$。把上述连乘按 $2$ 的指数配对，得到精确恒等式
+\[
+B_s=\frac{A_{s+1}}{A_2A_3\cdots A_s},\qquad A_2=3,\ A_1=1 .
+\]
+所有 $A_k$ 均为奇数，因此在模 $2^{3s}$（统一在模 $2^{87}$ 下计算）可逆，可整段做模运算：遍历一遍奇数 $i<2^{s+1}$ 累乘出各 $A_k$，再乘上分母乘积的模逆，即得 $B_s\bmod 2^{3s}$。该算法对每个 $s$ 只需 $2^{s}$ 次 $87$ 位模乘，全部 $s\le29$（即 $n\le2^{29}\approx5.37\times10^{8}$）合计约 $2^{29}$ 次模乘，单线程耗时约 $108$ 秒。
+
+程序实现见验证仓库中的 \texttt{search/JonesSearch.cs}，输出见 \texttt{search/results.txt}。另用精确大整数对 $s\le12$ 逐项交叉验证，模值与精确值完全一致。表~\ref{tab:jones-pow2} 列出全部残基：$29$ 个 $s$ 的 $B_s\bmod 2^{3s}$ 均不为 $1$，且均满足 $v_2(B_s-1)=1$，与定理~\ref{thm:jones-pow2} 一致。
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}rr@{\qquad}rr@{}}
+\toprule
+$s$ & $B_s\bmod 2^{3s}$ & $s$ & $B_s\bmod 2^{3s}$ \\
+\midrule
+1 & 3 & 16 & 157241023537443 \\
+2 & 35 & 17 & 1283140930380067 \\
+3 & 291 & 18 & 1283140930380067 \\
+4 & 291 & 19 & 55326336458826019 \\
+5 & 8483 & 20 & 343556712610537763 \\
+6 & 139555 & 21 & 343556712610537763 \\
+7 & 1712419 & 22 & 9566928749465313571 \\
+8 & 5906723 & 23 & 83353905044303520035 \\
+9 & 123347235 & 24 & 3034832956837831778595 \\
+10 & 123347235 & 25 & 3034832956837831778595 \\
+11 & 2270830883 & 26 & 40813764819794993488163 \\
+12 & 10860765475 & 27 & 2156433949145396049223971 \\
+13 & 10860765475 & 28 & 14245692145291687796285731 \\
+14 & 3309395648803 & 29 & 110959757714462021772779811 \\
+15 & 16503535182115 & & \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+表~1：$n=2^s$，$s\le29$ 时 $B_s=\binom{2^{s+1}-1}{2^s-1}$ 模 $2^{3s}$ 的残基（所有残基都 $\ne1$，且 $v_2(B_s-1)=1$）。
+\end{center}
+
+\paragraph{与 Glaisher 型同余的关系。}
+文献中常见形如
+\[
+\binom{2^{s+1}-1}{2^{s}-1}\equiv 1+2^{s}\pmod{2^{s+2}}
+\]
+的低阶同余。它的阶 $2^{s+2}$ 在 $s\ge2$ 时严格小于 $2^{3s}$，本来就不能单独给出模 $2^{3s}$ 的结论；更基本的是，表~\ref{tab:jones-pow2} 显示 $s\ge3$ 时实际残基为 $3\pmod 8$，而 $1+2^{s}\equiv1\pmod 8$，两者不同。这说明该同余不能按字面直接用于本节这个二项式系数，引用时应回到原始文献核对具体指标。无论其确切形式如何，定理~\ref{thm:jones-pow2} 已给出整族 $n=2^s$ 的排除，无需依赖任何低阶同余。
+
+\subsection{奇半素情形的一个赋值恒等式及其限制}
+\label{sec:jones-semiprime}
+
+\begin{lemma}
+\label{lem:q-valuation}
+设 $p$ 为素数，$q$ 为不同于 $p$ 的素数，则
+\[
+v_q\binom{2pq-1}{pq-1}
+=
+v_q\binom{2p-1}{p-1}.
+\]
+\end{lemma}
+
+\begin{proof}
+由 Legendre 公式（定义~\ref{def:legendre}），取 $n=pq$。由于 $q\nmid p$，$pq$ 的 $q$ 进制表示为 $p$ 后接一个零，故
+\[
+s_q(pq)=s_q(p),\quad
+s_q(pq-1)=s_q(p-1)+q-1,\quad
+s_q(2pq-1)=s_q(2p-1)+q-1.
+\]
+代入 Legendre 公式后，两个 $q-1$ 附加项相互抵消，即得所述等式。
+\end{proof}
+
+\begin{remark}
+\label{rem:q-limit}
+引理~\ref{lem:q-valuation} 只给出两个二项式系数中 $q$ 的指数相等，即 $v_q(A)=v_q(B)$，其中
+$A=\binom{2pq-1}{pq-1}$，$B=\binom{2p-1}{p-1}$。它不蕴含 $A-1$ 的 $q$ 进赋值，也不蕴含 $B\equiv1\pmod{q^3}$。若 Jones 同余对 $A$ 成立，只能得到 $v_q(A-1)\ge3$；由 $v_q(A)=v_q(B)$ 不能推出 $v_q(B-1)\ge3$。因此本文不从此引理推出 $q^3\mid \binom{2p-1}{p-1}-1$ 的结论。
+\end{remark}
+
+\subsection{小结}
+\label{sec:jones-summary}
+
+本节严格排除“偶数且非 $2$ 的幂”的合数；$2$ 的幂情形由定理~\ref{thm:jones-pow2} 的模 $8$ 论证整族排除，并由 $s\le29$ 的计算核验。奇半素情形保留一个赋值恒等式，并明确其不能产生可用的 $q^3$ 整除排除条件。
+
+\section{LPS 等幂和猜想：标准陈述、经典排除与搜索启发}
+\label{sec:lps}
+
+\subsection{猜想的标准陈述}
+\label{sec:lps-state}
+
+按 Lander--Parkin--Selfridge 1967 年原始文献\cite{landsls1967}及后续标准文献，LPS 猜想的标准版本陈述如下。设 $k\ge2$，$m,n\ge1$，$x_i,y_j$ 为正整数，且
+\[
+\sum_{i=1}^{m}x_i^k=\sum_{j=1}^{n}y_j^k.
+\]
+“非平凡”是指消去两侧公共项之后，没有任何一项同时在两侧出现；标准版本通常还要求 $x_i$ 之间互不相同，$y_j$ 之间互不相同。猜想断言
+\begin{equation}
+m+n\ge k.
+\label{eq:lps}
+\end{equation}
+
+在该标准设定（正项、内部不重复、两侧集合不交）下，已有文献对该参数范围的候选案例进行枚举检验，未发现反例；即在 $k\le4$ 时与猜想~\eqref{eq:lps} 相符。该结论来自已有文献的计算与枚举结果，并非本文给出的普适证明，也不是单一的普适定理。若允许零项或允许集合内部重复，则陈述与验证范围需另行限定。$k=5$ 的 $2+2$ 型方程
+\[
+a^5+b^5=c^5+d^5
+\]
+尚无已知非平凡正项解。
+
+\subsection{严格成立的经典排除}
+\label{sec:lps-flt}
+
+若等式一侧只有一项、另一侧有两项，例如
+\[
+x_1^k=y_1^k+y_2^k,
+\]
+则 $k\ge3$ 时由 Fermat 大定理无正整数解。这是严格定理，但属于经典结果，不是本文对 LPS 猜想的新推进。
+
+\subsection{\texorpdfstring{$k=6$ 低项数情形下的模筛选}{k=6 低项数情形下的模筛选}}
+\label{sec:lps-k6}
+
+以下内容为搜索启发与模筛选，不构成无解定理。此处“本原解”指各项的最大公因子为 $1$；提取公因子后可化为本原解的解称为非本原解。
+
+\paragraph{$1+3$ 型：} $a^6=b^6+c^6+d^6$。模 $9$ 分析：六次幂模 $9$ 只能取 $0$ 或 $1$。若 $a$ 不被 $3$ 整除，则左侧为 $1$，右侧必须恰好一项不被 $3$ 整除，其余两项被 $3$ 整除。若 $a$ 被 $3$ 整除，则左侧为 $0$，右侧三项均须被 $3$ 整除，此时可提取公因子 $3$ 进行递降；该递降只排除非本原解，不排除本原解。该模分析是筛选条件，不是无解证明。本文不给出未经推导的 LTE 赋值断言。
+
+\paragraph{$2+3$ 型：} $a^6+b^6=c^6+d^6+e^6$。设 $b$ 为左侧最大值，$e$ 为右侧最大值。由最大值比较，
+\[
+b^6\le c^6+d^6+e^6\le 3e^6,\qquad
+e^6\le a^6+b^6\le 2b^6,
+\]
+故 $e<2^{1/6}b$ 与 $b<3^{1/6}e$，即 $e$ 落在区间
+\[
+3^{-1/6}b<e<2^{1/6}b
+\]
+内。该不等式可用于限制搜索范围，但不构成无解证明。
+
+\subsection{小结}
+\label{sec:lps-summary}
+
+本节按 1967 年原始文献的标准版本陈述 LPS 猜想，明确 $k\le4$ 的相符性依赖于“正项、不允许重复、集合不交”的版本限定。严格结论仅限于经典 Fermat 型排除；$k=6$ 的低项数分析是搜索启发与模筛选条件。
+
+\section{Erd\H{o}s--Moser 方程：方向纠正与经典必要条件的来源标注}
+\label{sec:em}
+
+\subsection{猜想陈述}
+\label{sec:em-state}
+
+Erd\H{o}s--Moser 方程为
+\begin{equation}
+1^k+2^k+\cdots+(m-1)^k=m^k,\qquad k\ge2,\ m\ge2.
+\label{eq:em}
+\end{equation}
+猜想无非平凡正整数解。唯一已知解是 $k=1$，$m=3$，即 $1+2=3$。
+
+\subsection{经典必要条件及其来源}
+\label{sec:em-cond}
+
+Moser 1953 证明：若存在非平凡解，则指数 $k$ 为偶数，且 $m>10^{10^6}$。以下逐条标注出处；标注“Moser 1953”的为原始结果，标注其他年份的为后续工作。
+
+\begin{enumerate}[label=（\arabic*）,leftmargin=2.2em]
+  \item $k$ 为偶数。\textup{Moser 1953} \cite{moser1953}。
+  \item $m>10^{10^6}$。\textup{Moser 1953} \cite{moser1953}；后续工作逐步推高，Gallot--Moree--Zudilin 2011 利用连分数将下界推至 $m>10^{10^9}$ \cite{gmz2011}。
+  \item $m-1$ 无平方因子。\textup{Moser 1953} \cite{moser1953}。
+  \item $m\equiv3\pmod{2^{v_2(k)+3}}$，特别地 $m\equiv3\pmod8$。该加强形式来自 Moree, te Riele, Urbanowicz 1994 \cite{mtu1994}；Moser 1953 已给出较弱的 $m\equiv0$ 或 $3\pmod8$。
+  \item 若干模小素数的剩余类限制，例如 $m\equiv\pm1\pmod3$。属于经典必要条件，参见 \cite{moser1953,mtu1994}。
+  \item 由伯努利数与正则素数理论给出的进一步筛除条件：$m$ 不被相关正则素数整除；若 $m$ 含有不规则素因子，则其大小受相应下界约束。\textup{Moree, te Riele, Urbanowicz 1994} \cite{mtu1994}。
+\end{enumerate}
+
+特别需要纠正：非平凡解若存在，$k$ 必须为偶数，而不是奇数。任何关于该方程的讨论都应以 Moser 定理为出发点。
+
+\subsection{初等模筛选的定位}
+\label{sec:em-elementary}
+
+在 $k$ 为偶数的前提下，模 $2$、模 $4$ 等初等观察可以筛掉一部分候选 $m$。这些观察是上述经典必要条件的部分重述或补充筛选，不是新定理，也不能替代完整的 $p$ 进与伯努利数论证。第~\ref{sec:em-cond} 节列出的条件之间可能存在蕴含关系（例如 $m-1$ 无平方因子与 $m\equiv3\pmod8$ 并不互相蕴含），本文不对此展开独立性分析。
+
+\subsection{渐近量级}
+\label{sec:em-asympt}
+
+将方程~\eqref{eq:em} 改写为
+\[
+\sum_{i=1}^{m-1}\left(\frac{i}{m}\right)^k=1.
+\]
+在假设存在解的启发式模型下，用积分近似替代求和，可观察到 $k/m\to\log2$（约 $0.693$，即 $m/k\to1/\log2\approx1.4427$）。这一关系是渐近启发式观察，不是严格不等式，也不是无解证明。文献中常见的表述是 $k/m\to\log2$；不同归一化下的常数不可混用，具体比值应以其精确定义为准。
+
+\subsection{小结}
+\label{sec:em-summary}
+
+本节的核心修正是：非平凡解若存在，$k$ 必为偶数（Moser 1953）；$m>10^{10^6}$ 亦属于 Moser 1953，后续工作进一步提高至 $m>10^{10^9}$（Gallot--Moree--Zudilin 2011）。各必要条件的来源已逐条标注。
+
+\section{\texorpdfstring{最大素因子模 $4$ 偏差和：量级分解与结构性解释}{最大素因子模 4 偏差和：量级分解与结构性解释}}
+\label{sec:dev}
+
+\subsection{定义与猜想}
+\label{sec:dev-state}
+
+令
+\begin{equation}
+S(x)=\sum_{n\le x}\chi_{-4}\!\left(P^+(n)\right).
+\label{eq:Sx}
+\end{equation}
+数值上 $S(x)$ 似乎恒为负，但尚无证明。本节不声称证明 $S(x)<0$，只进行量级分解并解释负向贡献的可能结构性来源。
+
+\subsection{量级分解}
+\label{sec:dev-split}
+
+将 $n$ 分为 $P^+(n)>\sqrt{x}$ 与 $P^+(n)\le\sqrt{x}$ 两部分，记对应和为 $S_1(x)$ 与 $S_2(x)$。
+
+\paragraph{大素因子部分：} 若 $p>\sqrt{x}$ 且 $P^+(n)=p$，则 $n=pt$，其中 $t<x/p<p$，自动满足 $P^+(t)<p$。于是
+\[
+S_1(x)=\sum_{\sqrt{x}<p\le x}\chi_{-4}(p)\left\lfloor\frac{x}{p}\right\rfloor
+=x\sum_{\sqrt{x}<p\le x}\frac{\chi_{-4}(p)}{p}+O(\pi(x)).
+\]
+由 Siegel--Walfisz 定理对模 $4$ 的分布估计，分部求和可得
+\[
+\sum_{\sqrt{x}<p\le x}\frac{\chi_{-4}(p)}{p}
+=O\!\left(e^{-c\sqrt{\log x}}\right),
+\]
+其中 $c>0$。对一般模，该常数通常是非有效的；对固定模 $4$，可以得到有效常数估计。又 $\pi(x)=O(x/\log x)$，且
+\[
+\frac{x}{\log x}=o\!\left(x e^{-c\sqrt{\log x}}\right),
+\]
+故误差项被主项界包含，从而
+\begin{equation}
+S_1(x)=O\!\left(x e^{-c\sqrt{\log x}}\right).
+\label{eq:S1-bound}
+\end{equation}
+该上界严格强于 $O(x/\log x)$；作为渐近陈述，该量级结论可靠。若需要显式可计算界，则需另行精细处理。
+
+\paragraph{光滑部分：} $\sqrt{x}$-光滑数的计数满足
+\[
+\Psi(x,\sqrt{x})\sim \rho(2)x=(1-\log2)x\approx0.3069x,
+\]
+其中 $\rho$ 为 Dickman 函数，该光滑数计数估计由 de Bruijn \cite{debruijn1951} 给出。因此 $S_2(x)$ 的支撑规模为 $x$ 量级。但必须强调：计数结果为 $x$ 量级，不等于加权和 $S_2(x)$ 具有非零主项，更不等于该主项符号为负。
+
+\subsection{结构性解释而非符号证明}
+\label{sec:dev-structure}
+
+$S_2(x)$ 的支撑规模为 $x$ 量级，而 $S_1(x)=O(x e^{-c\sqrt{\log x}})$，所以光滑部分在量级上不可忽略。数值上观察到负偏差，一个合理的结构性解释是：小范围内的模 $4$ 素数分布偏差使得光滑数的最大素因子更频繁地落在 $3\pmod4$，从而 $\chi_{-4}(P^+(n))=-1$ 的权重更大。该解释与数值一致，但它不是 $S(x)<0$ 的证明，也不是对光滑加权和主项符号的证明。本文明确将本节定位为“偏差来源的结构性分析”，而不是“渐近基础上的符号证明”。对光滑部分建立非平凡的主项或抵消估计，是后续工作。
+
+\subsection{小结}
+\label{sec:dev-summary}
+
+$S_1(x)=O(x e^{-c\sqrt{\log x}})$（常数在一般模下非有效，固定模 $4$ 可有效化），$S_2(x)$ 的支撑规模为 $x$ 量级。光滑部分是负向贡献的主要候选来源之一，但 $S(x)<0$ 未被证明。
+
+\section{Agoh--Giuga 猜想：反例素因子约束的推导澄清}
+\label{sec:agoh}
+
+\subsection{猜想与已知等价}
+\label{sec:agoh-state}
+
+Agoh--Giuga 猜想：$n$ 为素数当且仅当
+\begin{equation}
+\sum_{k=1}^{n-1}k^{n-1}\equiv -1\pmod n.
+\label{eq:agoh}
+\end{equation}
+若 $n$ 为合数反例，则 $n$ 同时是 Carmichael 数与 Giuga 数\cite{giuga1950,bbb1996}。由 Carmichael 数的 Korselt 判据，$n$ 无平方因子。
+
+\subsection{素因子约束的两步推导}
+\label{sec:agoh-proof}
+
+\begin{theorem}
+\label{thm:agoh-giuga}
+设合数 $n$ 满足 Agoh--Giuga 同余~\eqref{eq:agoh}。则对 $n$ 的每个素因子 $p$：
+\begin{enumerate}[label=（\roman*）,leftmargin=2.2em]
+  \item $p^2\nmid n$；
+  \item $p-1\mid n/p-1$；
+  \item $\displaystyle\sum_{k=1}^{p-1}k^{n-1}\equiv -1\pmod p$。
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\textbf{（i）} 反例是 Carmichael 数。由 Korselt 判据，Carmichael 数无平方因子，故 $p^2\nmid n$。
+
+\textbf{（ii）} 记 $n=pm$。在模 $p$ 下，和式中不被 $p$ 整除的项共 $m(p-1)$ 项，每项由 Fermat 小定理同余于 $1$。由 Agoh--Giuga 同余，
+\[
+m(p-1)\equiv -1\pmod p.
+\]
+因为 $p-1\equiv-1\pmod p$，左边同余于 $-m$，所以
+\[
+-m\equiv-1\pmod p,\quad\text{即}\quad m\equiv1\pmod p.
+\]
+这给出 $p\mid n/p-1$。
+
+另一方面，$n$ 是 Carmichael 数，故由 Korselt 判据有 $p-1\mid n-1$。写
+\[
+n-1=p(m-1)+(p-1).
+\]
+因为 $p-1\mid n-1$ 且 $p-1\mid p-1$，所以 $p-1\mid p(m-1)$。由于 $\gcd(p-1,p)=1$，得到
+\[
+p-1\mid m-1,\quad\text{即}\quad p-1\mid n/p-1.
+\]
+因此（ii）的完整推导需要 Giuga 同余与 Carmichael 条件两个输入，缺一不可。
+
+\textbf{（iii）} 将和式按模 $p$ 的完整剩余系分组，每一组模 $p$ 的和为
+\[
+\sum_{a=1}^{p-1}a^{n-1}.
+\]
+由 Carmichael 条件 $p-1\mid n-1$ 及 Fermat 小定理，该和为 $p-1\equiv-1\pmod p$。组数为 $n/p=m$，所以总同余为 $-m\pmod p$。由（ii）的中间结论 $m\equiv1\pmod p$，得
+\[
+\sum_{k=1}^{p-1}k^{n-1}\equiv -1\pmod p.
+\]
+\end{proof}
+
+本文统一使用 $\sum_{k=1}^{p-1}k^{n-1}\equiv-1\pmod p$ 这一干净同余记号。模 $p$ 下 $p\equiv0$，$p^{-1}$ 无定义，因此形如“$-p^{-1}\pmod p$”的写法不应使用；其问题是定义本身有歧义，而非仅仅是符号不美观。
+
+\subsection{小结}
+\label{sec:agoh-summary}
+
+Giuga 同余给出的是 $p\mid n/p-1$，而 $p-1\mid n/p-1$ 必须额外使用 Carmichael 条件 $p-1\mid n-1$。无平方因子来自 Carmichael 数的 Korselt 判据。三个整除约束分属不同来源，不可混为同一步。
+
+\section{机器检查：初等层的形式化验证}
+\label{sec:lean}
+
+本节把论文中\textbf{已经真正给出证明}的那部分初等推理，从“纸面可读”提升到“机器可复核”，并把不能复核的部分逐条写明。用于检查的源码只加载 Lean~4 核心库（Lean 4.36.0），不使用 \texttt{mathlib}，因此覆盖范围限于整除、同余、奇偶性与有限枚举这一层。仓库地址为
+\begin{center}
+\small\url{https://github.com/Huang-math816/paper-lean-verification}
+\end{center}
+其中源码见 \href{https://github.com/Huang-math816/paper-lean-verification/blob/main/Paper.lean}{\texttt{Paper.lean}}，编译原始输出见 \href{https://github.com/Huang-math816/paper-lean-verification/blob/main/build.log}{\texttt{build.log}}，定理与论文条目的完整对照表见 \href{https://github.com/Huang-math816/paper-lean-verification/blob/main/README.md}{\texttt{README.md}}。
+
+编译命令为 \texttt{lean Paper.lean}，实测 0 error，耗时约 18 秒。源码末尾用 \texttt{\#print axioms} 逐条输出每条定理的公理依赖，结果只含 \texttt{propext} 与 \texttt{Quot.sound}（\texttt{glaisher\_inference\_invalid} 另含 \texttt{Classical.choice}），不含 \texttt{sorryAx}，即没有任何一条是靠占位符“通过”的。
+
+\subsection{已通过机器检查的条目}
+\label{sec:lean-checked}
+
+表~2 给出对应关系。
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.27\textwidth}p{0.21\textwidth}p{0.44\textwidth}@{}}
+\toprule
+Lean 定理名 & 论文位置 & 被检查的内容 \\
+\midrule
+\texttt{agoh\_giuga\_congruence} & 定理~\ref{thm:agoh-giuga}(ii) 前半 & Giuga 同余 $m(p-1)\equiv-1\pmod p$ 推出 $m\equiv1\pmod p$，即 $p\mid n/p-1$ \\
+\texttt{coprime\_pred\_self} & 定理~\ref{thm:agoh-giuga}(ii) 所需 & $\gcd(p-1,p)=1$（$p\ge3$） \\
+\texttt{agoh\_korselt\_divisibility} & 定理~\ref{thm:agoh-giuga}(ii) 后半 & 由 $p-1\mid n-1$ 与 $n=pm$ 推出 $p-1\mid m-1$ \\
+\texttt{agoh\_two\_step} & 定理~\ref{thm:agoh-giuga}(ii) & 两个来源合起来，缺一不可 \\
+\texttt{glaisher\_implication} & 节~\ref{sec:jones-pow2} & $2^{3s}\mid N$ 蕴含 $2^{s+2}\mid N$ \\
+\texttt{glaisher\_inference\_invalid} & 节~\ref{sec:jones-pow2} & 反向不成立并给出显式反例，故 Glaisher 同余推不出 $2^{3s}$ 整除 \\
+\texttt{pow\_six\_mod\_nine} & 节~\ref{sec:lps-k6} & 六次幂模 $9$ 只能取 $0$ 或 $1$ \\
+\texttt{jones\_even\_finite\_check} & 定理~\ref{thm:jones-even} & $1\le n\le100$ 内所有偶数且非 $2$ 的幂的 $n$，$\binom{2n-1}{n-1}$ 均为偶数 \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+表~2：Lean~4 源码与论文条目的对应关系。
+\end{center}
+
+两点需要强调。第一，\texttt{jones\_even\_finite\_check} 只覆盖 $n\le100$ 的有限范围，是定理~\ref{thm:jones-even} 的样本检查，不是该定理的全称形式；全称形式依赖 Kummer 定理，属于下一小节列出的未形式化部分。第二，\texttt{agoh\_two\_step} 检查的是定理~\ref{thm:agoh-giuga}(ii) 的推理步骤本身；该定理的 (i) 依赖“反例是 Carmichael 数”与 Korselt 判据，不在这一层的检查范围内。
+
+\subsection{未形式化的部分}
+\label{sec:lean-open}
+
+以下内容在上述源码中没有机器检查，本文不作“已形式化”的声明：
+\begin{itemize}[label=--,leftmargin=1.6em]
+  \item Kummer 定理（定义~\ref{def:kummer}）与定理~\ref{thm:jones-even} 的全称形式：需要二项式系数的二进制进位计数，核心库不提供相应引理；
+  \item 定理~\ref{thm:jones-pow2} 的模 $8$ 论证：推理本身是初等的，但其数值部分由第~\ref{sec:jones-pow2} 节的计算脚本核验，Lean 中未写成定理；
+  \item Legendre 公式（定义~\ref{def:legendre}）与引理~\ref{lem:q-valuation}：需要 $q$ 进制位和；
+  \item Erd\H{o}s--Moser 的“$k$ 为偶数”与“$m\equiv3\pmod{2^{v_2(k)+3}}$”：原始证明用伯努利数与正则素数理论；
+  \item 定理~\ref{thm:agoh-giuga}(i)：需要 Carmichael 数的定义与 Korselt 判据本身；
+  \item 各节的搜索边界、量级分解与启发式观察：它们不是定理，机器检查无从谈起。
+\end{itemize}
+
+因此本节的定位是：对论文中真正给出证明的初等推理做机器复核，同时把不能复核的部分逐条写明。这不改变本文的基本立场——五个猜想本身无一被证明，也没有任何一个被“形式化验证”成真。
+
+\section{总结与展望}
+\label{sec:conclusion}
+
+本文的主要工作是错误修正、条件性边界整理与文献事实澄清，同时包含三个严格成立的条件性定理（定理~\ref{thm:jones-even}、定理~\ref{thm:jones-pow2} 与定理~\ref{thm:agoh-giuga}）。
+
+第~\ref{sec:lean} 节对本文初等层的推理链做了 Lean~4 机器检查：定理~\ref{thm:agoh-giuga}(ii) 的两步整除推导、Glaisher 型同余的阶差、LPS 的模 $9$ 筛选依据、以及定理~\ref{thm:jones-even} 的有限样本，均已编译通过且公理依赖中不含 \texttt{sorryAx}。Kummer 定理、Legendre 公式、Erd\H{o}s--Moser 的必要条件与 Korselt 判据本身未形式化，已在第~\ref{sec:lean-open} 节逐条列明。机器检查的意义在于把“证明里有没有跳步”变成可复核的事实，而不在于把猜想变成定理。
+
+\paragraph{Jones 猜想：} 偶数且非 $2$ 的幂的合数情形已由 Kummer 定理严格排除；$n=2^s$ 情形由定理~\ref{thm:jones-pow2}（$B_s\equiv3\pmod 8$）整族排除，并以 $s\le29$ 的计算核验；奇半素情形保留一个 $q$ 进赋值恒等式，并明确它不能推出 $q^3$ 整除条件。
+
+\paragraph{LPS 猜想：} 按 1967 年原始文献的标准版本陈述，$k\le4$ 的相符性依赖于“正项、不允许重复、集合不交”的版本限定；严格结论仅限于经典 Fermat 型排除；$k=6$ 的模 $9$ 筛选与小参数不等式是搜索启发。
+
+\paragraph{Erd\H{o}s--Moser 方程：} 撤回“$k$ 必为奇数”的错误论断。Moser 1953 给出 $k$ 为偶数与 $m>10^{10^6}$；后续工作将下界推至 $m>10^{10^9}$（Gallot--Moree--Zudilin 2011）。各必要条件的来源已逐条标注。
+
+\paragraph{最大素因子模 $4$ 偏差：} $S_1(x)=O(x e^{-c\sqrt{\log x}})$（常数在一般模下非有效，固定模 $4$ 可有效化），$S_2(x)$ 的支撑规模为 $x$ 量级。光滑部分提供负向贡献的结构性解释，但 $S(x)<0$ 未被证明。
+
+\paragraph{Agoh--Giuga 猜想：} 厘清反例素因子约束的两步逻辑，统一同余记号，区分 Giuga 条件、Carmichael 条件与 Korselt 判据的各自贡献。
+
+后续可推进方向包括：在不滥用 Glaisher 型同余的前提下，对 Jones 猜想的 $2$ 的幂情形寻找高阶 $2$ 进同余判据；在 LPS 猜想中系统化低项数模筛选并严格限定版本；在 Erd\H{o}s--Moser 方程中分析各必要条件之间的独立性；在最大素因子偏差中尝试对光滑加权和建立非平凡主项估计；在 Agoh--Giuga 反例筛选中进一步区分 Giuga 条件与 Carmichael 条件的独立贡献。
+
+\begin{thebibliography}{9}
+
+\bibitem{landsls1967}
+Lander L J, Parkin T R, Selfridge J L. A survey of equal sums of like powers. \textit{Mathematics of Computation}, 1967, 21(99): 446--459.
+
+\bibitem{jones1993}
+Jones J P. Converse of Wolstenholme's theorem. \textit{Acta Arithmetica}, 1993, 64(4): 381--394.
+
+\bibitem{mcintosh1995}
+McIntosh R J. On the converse of Wolstenholme's Theorem. \textit{Acta Arithmetica}, 1995, 71(4): 381--389.
+
+\bibitem{moser1953}
+Moser L. On the diophantine equation $1^k+2^k+\cdots+(m-1)^k=m^k$. \textit{Scripta Mathematica}, 1953, 19: 84--88.
+
+\bibitem{mtu1994}
+Moree P, te Riele H J J, Urbanowicz J. Divisibility properties of integers $x,k$ satisfying $1^k+\cdots+(x-1)^k=x^k$. \textit{Mathematics of Computation}, 1994, 63(208): 799--810.
+
+\bibitem{gmz2011}
+Gallot Y, Moree P, Zudilin W. The Erd\H{o}s--Moser equation $1^k+2^k+\cdots+(m-1)^k=m^k$ revisited using continued fractions. \textit{Mathematics of Computation}, 2011, 80(274): 1221--1237. arXiv:0907.1356.
+
+\bibitem{giuga1950}
+Giuga G. Su una presumibile propriet\`a caratteristica dei numeri primi. \textit{Istituto Lombardo di Scienze e Lettere, Rendiconti}, 1950, 83: 511--528.
+
+\bibitem{bbb1996}
+Borwein D, Borwein J M, Borwein P B, Girgensohn R. Giuga's conjecture on primality. \textit{American Mathematical Monthly}, 1996, 103(1): 40--50.
+
+\bibitem{debruijn1951}
+de Bruijn N G. On the number of positive integers $\le x$ and free of prime factors $>y$. \textit{Indagationes Mathematicae}, 1951, 13: 50--60.
+
+\end{thebibliography}
+
+\end{document}
