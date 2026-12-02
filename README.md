@@ -3,7 +3,18 @@
 对象论文：《若干小众数论猜想的条件性整理与错误修正》
 
 本仓库是论文的可机器检查附件：用 **Lean 4.36.0 核心库**（不含 mathlib）对论文中
-可严格成立、且不依赖高等工具的初等引理做了形式化，并实际编译通过。
+可严格成立、且不依赖高等工具的初等引理做了形式化，并实际编译通过；`search/` 下另有
+论文 §3.2（Jones 猜想 `n = 2^s` 情形）的数值验证程序与输出。
+
+## 仓库结构
+
+```
+Paper.lean            论文初等引理的 Lean 4 形式化（核心库，无 mathlib）
+build.log             lean Paper.lean 的完整输出（含 #print axioms）
+paper/main.tex        论文 LaTeX 源文件（单文件，可直接 xelatex 编译，需 ctex）
+search/JonesSearch.cs §3.2 数值验证程序（C#，System.UInt128）
+search/results.txt    上述程序的输出：s = 1..29 的残基与交叉验证记录
+```
 
 ## 编译方式
 
@@ -14,6 +25,23 @@ lean Paper.lean
 本机实测：0 error，17.8 s，无 `sorry`。文件末尾用 `#print axioms` 输出每条定理的公理依赖，
 结果只含 `propext`、`Quot.sound`（以及一条用了 `Classical.choice`），没有 `sorryAx`。
 完整输出见 `build.log`。
+
+## §3.2 数值验证的运行方式
+
+`search/JonesSearch.cs` 是一段独立脚本，在 PowerShell 7 下加载即运行：
+
+```powershell
+Add-Type -Path .\search\JonesSearch.cs
+[JonesSearch]::Run(29)
+```
+
+算法：由恒等式 `C(2^(s+1)-1, 2^s-1) = A(s+1) / (A(2)A(3)...A(s))`（`A(k) = (2^k-1)!!`）
+把二项式系数化为奇数的比值，在模 `2^87` 下遍历一遍奇数累乘，再用牛顿迭代求模逆，
+一次遍历即得全部 `s ≤ 29` 的残基。合计约 `2^29` 次 87 位模乘，单线程约 108 秒。
+`s ≤ 12` 另用精确大整数逐项交叉验证，模值与精确值完全一致。
+
+结果：`s = 1..29` 的 `C mod 2^(3s)` 全部不为 1，且 `v2(C-1) = 1`——与论文定理
+`thm:jones-pow2`（`C ≡ 3 (mod 8)`）一致，因此 `n = 2^s` 的整族情形被排除，不停留在搜索边界。
 
 ## 定理与论文的对应
 
@@ -33,6 +61,7 @@ lean Paper.lean
 以下结果在本仓库中**没有**机器检查，论文中已相应标注：
 
 - Kummer 定理与定理 `thm:jones-even` 的全称形式（需要 `Nat.choose`、二进制位计数，属 mathlib 范围）；
+- 定理 `thm:jones-pow2` 的模 8 论证（推理是初等的，但二项式系数的模运算在核心库中不可用；其数值部分由 `search/` 核验）；
 - Legendre 公式与引理 `lem:q-valuation`（需要 `Nat.digits` 进制位和）；
 - Erdős–Moser 的 `k` 为偶数、`m ≡ 3 (mod 8)`（原始证明用伯努利数）；
 - 定理 `thm:agoh-giuga` 的 (i)（需要 Carmichael 数定义与 Korselt 判据本身）；
