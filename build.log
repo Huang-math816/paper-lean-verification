@@ -1,0 +1,9 @@
+'Paper.dvd_of_dvd_add_left' depends on axioms: [propext]
+'Paper.agoh_giuga_congruence' depends on axioms: [propext, Quot.sound]
+'Paper.coprime_pred_self' depends on axioms: [propext, Quot.sound]
+'Paper.agoh_korselt_divisibility' depends on axioms: [propext, Quot.sound]
+'Paper.agoh_two_step' depends on axioms: [propext, Quot.sound]
+'Paper.glaisher_implication' depends on axioms: [propext, Quot.sound]
+'Paper.glaisher_inference_invalid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Paper.pow_six_mod_nine' depends on axioms: [propext, Quot.sound]
+'Paper.jones_even_finite_check' does not depend on any axioms
